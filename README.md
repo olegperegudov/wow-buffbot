@@ -19,7 +19,7 @@
 
 1. **Unzip** it into `World of Warcraft/_forever_/Interface/AddOns/`. You should end up with `AddOns/BuffBot/BuffBot.toc`.
 2. **Restart the game**, or type `/reload` if you are updating.
-3. **Look for the button on your screen. It shows up when you lack a buff; type `/buffbot` to choose which ones.**
+3. Look for the button on your screen. It shows up when you lack a buff; type `/buffbot` to choose which ones.
 
 Or hand it to your AI agent: *"Install the WoW addon github.com/olegperegudov/wow-buffbot"*. Updating is the same request again. Every version is on the [releases page](https://github.com/olegperegudov/wow-buffbot/releases).
 
