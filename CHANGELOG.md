@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.1 - 2026-12-23
+
+- First release on GitHub. Nothing changed in the addon itself
+
 ## 0.15.0 - 2026-12-23
 
 - New key: Cast next buff (Esc > Options > Keybindings > AddOns). With nothing missing it does nothing

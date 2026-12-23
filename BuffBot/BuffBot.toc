@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Buff Bot
+## Notes: One button that shows the buff you are missing and casts it on click. Presets per spec.
+## Author: Oleg
+## Version: 0.15.1
+## SavedVariables: BuffBotDB
+## X-Website: https://github.com/olegperegudov/wow-buffbot
+## X-Curse-Project-ID: 1895092
+## IconTexture: Interface\Icons\Spell_Holy_GreaterBlessingofKings
+
+Locale.lua
+Logic.lua
+Consumables.lua
+Style.lua
+Bot.lua
+Editor.lua

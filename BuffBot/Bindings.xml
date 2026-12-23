@@ -1,0 +1,4 @@
+<Bindings>
+    <!-- Esc > Options > Keybindings > AddOns > Buff Bot: the key clicks the secure button (Bot.lua) -->
+    <Binding name="CLICK BuffBotButton:LeftButton" category="ADDONS"/>
+</Bindings>
