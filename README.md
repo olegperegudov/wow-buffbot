@@ -33,6 +33,10 @@ Blizzard hides buffs from addons there, so no addon can tell what you are missin
 
 Buff up before the pull and before you enter a battleground.
 
+## Tested mostly on a paladin
+
+I play a paladin, and that is where Buff Bot got nearly all of its testing. Other classes have their buffs in it, but they have been tried far less. If something is off or missing on yours, [tell me](https://github.com/olegperegudov/wow-buffbot/issues/new/choose): your class and the buff are enough.
+
 ## One preset for every way you play
 
 Tank, healing, PvP, solo. Put spells and items into groups; the button offers the first missing one, from top to bottom. It remembers your last preset for each spec.
