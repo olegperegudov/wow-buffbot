@@ -51,20 +51,20 @@ function Logic.Pick(groups, status)
 end
 
 -- Group check (0.7.0, player report after a dungeon: "Oath of Light on nobody", "someone without any blessing").
--- members: { name = "Ann", auras = { [aura name] = true when it is ours } }, the player included.
+-- members: { name = "Ann", guid = ..., auras = { [aura name] = true when it is ours } }, the player included.
 -- oath: the Oath of Light name when the talent is taken, else nil. blessings: set of blessing names, anyone's counts.
--- Returns whether our Oath is missing from everyone and the names of members with no blessing at all.
+-- Returns the guid of the member who wears our Oath, or nil, and the names of members with no blessing at all.
 function Logic.GroupCheck(members, oath, blessings)
-    local oathOn, bare = false, {}
+    local wearer, bare = nil, {}
     for _, m in ipairs(members) do
         local blessed = false
         for name, mine in pairs(m.auras) do
-            if name == oath and mine then oathOn = true end
+            if name == oath and mine then wearer = m.guid end
             if blessings[name] then blessed = true end
         end
         if not blessed then bare[#bare + 1] = m.name end
     end
-    return oath ~= nil and not oathOn, bare
+    return wearer, bare
 end
 
 NS.Logic = Logic

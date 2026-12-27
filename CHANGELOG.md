@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.2 - 2026-12-27
+
+- Fixed: the red "Oath of Light is on no one" sign stayed hidden whenever any group member was out of sight, which in a ten-man dungeon is nearly always. Buff Bot now remembers who had your Oath last.
+- Fixed: one member whose buffs can't be read no longer hides the group signs for everyone else.
+
 ## 0.15.1 - 2026-12-23
 
 - First release on GitHub. Nothing changed in the addon itself

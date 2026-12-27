@@ -744,6 +744,7 @@ function NS.Report()
             add(("  %s %s %s"):format(key, okS and tostring(status) or ("error " .. tostring(status)), left and math.floor(left) or ""))
         end
     end
+    if NS.GroupReport and NS.GroupReport() then add("BuffBot why: " .. NS.GroupReport()) end
     return lines
 end
 
@@ -787,8 +788,22 @@ alert:SetScript("OnEnter", function(self)
 end)
 alert:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
--- members in sight with their buffs; nil when any of it reads secret. unseen: members out of sight, whose
--- buffs cannot be read: the Oath may sit on one of them.
+-- one member's buffs, true when ours; nil when any of them reads secret (the list itself may throw too)
+local function MemberAuras(unit)
+    local auras = {}
+    for i = 1, 255 do
+        local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
+        if not ok or (a and not Plain(a)) then return nil end
+        if not a then break end
+        local name, source = Plain(a.name), Plain(a.sourceUnit)
+        if not name then return nil end
+        auras[name] = auras[name] or (source ~= nil and UnitIsUnit(source, "player"))
+    end
+    return auras
+end
+
+-- members whose buffs can be read, and the GUIDs of those whose cannot (out of sight or secret): the Oath may sit on
+-- one of them. One unreadable member no longer silences the check for all (27.12.2026).
 local function Members()
     local units = {}
     if IsInRaid() then
@@ -797,27 +812,25 @@ local function Members()
         units[1] = "player"
         for i = 1, 4 do units[#units + 1] = "party" .. i end
     end
-    local out, unseen = {}, 0
+    local out, unseen = {}, {}
     for _, unit in ipairs(units) do
         if UnitExists(unit) and UnitIsConnected(unit) and not UnitIsDeadOrGhost(unit) then
-            if not UnitIsVisible(unit) then
-                unseen = unseen + 1
+            local auras, guid = UnitIsVisible(unit) and MemberAuras(unit), Plain(UnitGUID(unit)) or unit
+            if auras then
+                out[#out + 1] = { name = Plain(UnitName(unit)) or unit, guid = guid, auras = auras }
             else
-                local auras = {}
-                for i = 1, 255 do
-                    local a = C_UnitAuras.GetAuraDataByIndex(unit, i, "HELPFUL")
-                    if a and not Plain(a) then return nil end
-                    if not a then break end
-                    local name, source = Plain(a.name), Plain(a.sourceUnit)
-                    if not name then return nil end
-                    auras[name] = auras[name] or (source ~= nil and UnitIsUnit(source, "player"))
-                end
-                out[#out + 1] = { name = Plain(UnitName(unit)) or unit, auras = auras }
+                unseen[#unseen + 1] = guid
             end
         end
     end
     return out, unseen
 end
+
+-- Who wears our Oath: a GUID, false = no one, nil = not known. One Oath per paladin and only our own cast moves it, so
+-- once known it stays known with members out of sight. 27.12.2026 player report, a ten-man dungeon: taken off, on no one,
+-- and no sign, because someone was always far away.
+local wearer
+function NS.GroupReport() return alert.report end -- for "/buffbot why"
 
 function NS.GroupCheck()
     alert.queued = false
@@ -826,16 +839,22 @@ function NS.GroupCheck()
     if NS.Class ~= "PALADIN" then alert:Hide() return end
     if InCombatLockdown() then return end
     local ok, members, unseen = pcall(Members)
-    if not ok or not members then alert:Hide() return end
+    if not ok or #members == 0 then alert.report = "group: nothing readable" alert:Hide() return end
     local names = {}
     for _, id in ipairs(BLESSINGS) do
         local n = C_Spell.GetSpellName(id)
         if n then names[n], names["Greater " .. n] = true, true end
     end
     local oath = NS.Known("s" .. OATH) and C_Spell.GetSpellName(OATH) or nil
-    local oathMissing, bare = Logic.GroupCheck(members, oath, names)
+    local on, bare = Logic.GroupCheck(members, oath, names)
+    if on then
+        wearer = on
+    elseif #unseen == 0 or (wearer and not tContains(unseen, wearer)) then
+        wearer = false -- all read, or the one who wore it is here without it (or gone from the group)
+    end
+    alert.report = ("group: %d read, %d not, Oath %s"):format(#members, #unseen, wearer and "on" or wearer == false and "on no one" or "unknown")
     if not IsInGroup() then bare = {} end
-    alert.oathMissing, alert.bare = oathMissing and unseen == 0, bare
+    alert.oathMissing, alert.bare = oath ~= nil and wearer == false, bare
     alert.oath:SetTexture(C_Spell.GetSpellTexture(OATH))
     alert.ring:SetShown(alert.oathMissing)
     alert.oath:SetShown(alert.oathMissing)
@@ -850,7 +869,15 @@ local function QueueGroupCheck()
         C_Timer.After(0.5, NS.GroupCheck)
     end
 end
-alert:SetScript("OnEvent", QueueGroupCheck)
+alert:SetScript("OnEvent", function(_, event, _, _, spell)
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        spell = Plain(spell)
+        if spell and spell ~= OATH then return end -- unreadable: it may have been the Oath
+        wearer = nil
+    end
+    QueueGroupCheck()
+end)
+alert:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "UNIT_AURA", "PLAYER_REGEN_ENABLED",
     "UNIT_CONNECTION", "UNIT_FLAGS", "SPELLS_CHANGED" }) do
     if C_EventUtils.IsEventValid(e) then alert:RegisterEvent(e) end
