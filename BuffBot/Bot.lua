@@ -759,14 +759,23 @@ end
 -- combat (DeckTweaks), and a reminder for before the pull has to stay in sight. Read out of combat only: auras turn
 -- secret in combat on Forever and a member would read as bare. Unreadable out of combat (battleground): no sign.
 local OATH = 1328548 -- Forever's Oath of Light (EnhanceQoL UF_GroupFrames_HealerBuffs_Camelot)
--- rank 1 of Might, Wisdom, Kings, Salvation, Light, Sanctuary; Sacrifice and the Oath count too (player report 26.11.2026:
--- the tank gets Sacrifice and the Oath instead of a blessing, the "!" must not fire on him)
-local BLESSINGS = { 19740, 19742, 20217, 1038, 19977, 20911, 6940, OATH }
+-- What each class watches on the group: the single and the group version, and the classes with no use for it. Forever's
+-- Might is melee attack power only. A paladin, shaman or druid may heal or fight, the addon cannot tell: nothing skipped.
+local NO_MANA = { WARRIOR = true, ROGUE = true }
+local TRACK = {
+    PALADIN = {
+        { id = 20217, whole = 25898, first = true },                                                     -- Kings
+        { id = 19740, whole = 25916, skip = { MAGE = true, PRIEST = true, WARLOCK = true, HUNTER = true } }, -- Might
+        { id = 19742, whole = 25918, skip = NO_MANA },                                                   -- Wisdom
+    },
+    MAGE = { { id = 1459, whole = 23028, skip = NO_MANA } },                                             -- Arcane Intellect
+    PRIEST = { { id = 1243, whole = 21562 }, { id = 14752, whole = 27681, skip = NO_MANA } },            -- Fortitude, Spirit
+    DRUID = { { id = 1126, whole = 21849 } },                                                            -- Mark of the Wild
+}
 
 local alert = CreateFrame("Frame", "BuffBotGroupAlert", gate)
-alert:SetSize(52, 30)
+alert:SetSize(30, 30)
 alert:SetPoint("RIGHT", button, "LEFT", -6, 0)
-alert:EnableMouse(true)
 alert:Hide()
 alert.ring = alert:CreateTexture(nil, "BACKGROUND")
 alert.ring:SetColorTexture(unpack(S.C.bad))
@@ -775,15 +784,50 @@ alert.ring:SetPoint("LEFT")
 alert.oath = alert:CreateTexture(nil, "ARTWORK")
 alert.oath:SetSize(26, 26)
 alert.oath:SetPoint("CENTER", alert.ring)
-alert.bang = alert:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+-- right of the button: "!", the first name in the class colour, the missing buffs under it (mock: buff-bot-two-paladins.html)
+local need = CreateFrame("Frame", nil, alert)
+alert.need = need
+need:SetSize(110, 42)
+need:SetPoint("LEFT", button, "RIGHT", 8, 0)
+alert.bang = need:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 alert.bang:SetFont(alert.bang:GetFont(), 30, "OUTLINE")
 alert.bang:SetTextColor(unpack(S.C.bad))
 alert.bang:SetText("!")
-alert.bang:SetPoint("RIGHT", -4, 0)
+alert.bang:SetPoint("LEFT")
+need.name = need:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+need.name:SetPoint("TOPLEFT", 18, 0)
+need.name:SetShadowOffset(1, -1)
+need.icons = {}
+-- another addon may fade the sign out (DeckTweaks' clean screen): unseen, it must not catch a click and cast
+need:SetScript("OnUpdate", function(self)
+    local seen = alert:GetAlpha() > 0
+    if seen == self.clickable or InCombatLockdown() then return end
+    self.clickable = seen
+    for _, b in ipairs(self.icons) do b:EnableMouse(seen) end
+end)
+for i = 1, 3 do
+    -- a click casts that buff on them (0.17.0, player report). Secure children make the whole sign protected: it is
+    -- touched out of combat only, in combat the gate hides it
+    local b = CreateFrame("Button", nil, need, "SecureActionButtonTemplate")
+    b:SetSize(24, 24)
+    b:SetPoint("BOTTOMLEFT", 18 + (i - 1) * 28, -6)
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(need.what[i].name)
+        GameTooltip:AddLine(need.who.name)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    need.icons[i] = b
+end
 alert:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     if self.oathMissing then GameTooltip:AddLine((C_Spell.GetSpellName(OATH) or "Oath of Light") .. ": on no one", unpack(S.C.bad)) end
-    if #self.bare > 0 then GameTooltip:AddLine("No blessing: " .. table.concat(self.bare, ", "), unpack(S.C.bad)) end
     GameTooltip:Show()
 end)
 alert:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -804,8 +848,9 @@ end
 
 -- members whose buffs can be read, and the GUIDs of those whose cannot (out of sight or secret): the Oath may sit on
 -- one of them. One unreadable member no longer silences the check for all (27.12.2026).
+-- Also how many paladins are in the group, in sight or not, and how many are in sight with their buffs hidden by the game.
 local function Members()
-    local units = {}
+    local units, paladins, hidden = {}, 0, 0
     if IsInRaid() then
         for i = 1, GetNumGroupMembers() do units[#units + 1] = "raid" .. i end
     else
@@ -814,53 +859,87 @@ local function Members()
     end
     local out, unseen = {}, {}
     for _, unit in ipairs(units) do
-        if UnitExists(unit) and UnitIsConnected(unit) and not UnitIsDeadOrGhost(unit) then
+        local here = UnitExists(unit) and UnitIsConnected(unit)
+        local class = here and Plain((select(2, UnitClass(unit))))
+        if class == "PALADIN" then paladins = paladins + 1 end
+        if here and not UnitIsDeadOrGhost(unit) then
             local auras, guid = UnitIsVisible(unit) and MemberAuras(unit), Plain(UnitGUID(unit)) or unit
             if auras then
-                out[#out + 1] = { name = Plain(UnitName(unit)) or unit, guid = guid, auras = auras }
+                out[#out + 1] = { unit = unit, name = Plain(UnitName(unit)) or unit, guid = guid, class = class, auras = auras }
             else
                 unseen[#unseen + 1] = guid
+                if UnitIsVisible(unit) then hidden = hidden + 1 end
             end
         end
     end
-    return out, unseen
+    return out, unseen, paladins, hidden
 end
 
--- Who wears our Oath: a GUID, false = no one, nil = not known. One Oath per paladin and only our own cast moves it, so
--- once known it stays known with members out of sight. 27.12.2026 player report, a ten-man dungeon: taken off, on no one,
--- and no sign, because someone was always far away.
-local wearer
+-- Who wears our Oath: a GUID, false = no one, nil = not known. One Oath per paladin, cast within 40 yards, so a member far
+-- away wears it only if it was seen on them before: anyone else far away does not silence the sign (27 and 28.12.2026, a
+-- ten-man dungeon: on no one, and no sign). Saved per character, a /reload does not forget it.
+local function Wearer() return db.oathOn and db.oathOn[UnitGUID("player")] end
+local function SetWearer(guid)
+    db.oathOn = db.oathOn or {}
+    db.oathOn[UnitGUID("player")] = guid
+end
 function NS.GroupReport() return alert.report end -- for "/buffbot why"
 
 function NS.GroupCheck()
     alert.queued = false
     -- solo too (player report 08.12.2026): the Oath can go on yourself, so with the talent it must sit on someone always;
-    -- the "!" stays a group thing, your own blessing is the button's job
-    if NS.Class ~= "PALADIN" then alert:Hide() return end
+    -- the "!" stays a group thing, your own buff is the button's job
     if InCombatLockdown() then return end
-    local ok, members, unseen = pcall(Members)
+    local mine = TRACK[NS.Class]
+    if not mine then alert:Hide() return end
+    local ok, members, unseen, paladins, hidden = pcall(Members)
     if not ok or #members == 0 then alert.report = "group: nothing readable" alert:Hide() return end
-    local names = {}
-    for _, id in ipairs(BLESSINGS) do
-        local n = C_Spell.GetSpellName(id)
-        if n then names[n], names["Greater " .. n] = true, true end
+    local track, blessings = {}, NS.Class == "PALADIN"
+    for _, b in ipairs(mine) do
+        -- a buff you have not learned is asked for only when another paladin may have it
+        if NS.Known("s" .. b.id) or (blessings and paladins > 1) then
+            track[#track + 1] = { id = b.id, name = C_Spell.GetSpellName(b.id) or "", group = C_Spell.GetSpellName(b.whole) or "",
+                skip = b.skip, first = b.first }
+        end
     end
     local oath = NS.Known("s" .. OATH) and C_Spell.GetSpellName(OATH) or nil
-    local on, bare = Logic.GroupCheck(members, oath, names)
+    local on = Logic.Wearer(members, oath)
     if on then
-        wearer = on
-    elseif #unseen == 0 or (wearer and not tContains(unseen, wearer)) then
-        wearer = false -- all read, or the one who wore it is here without it (or gone from the group)
+        SetWearer(on)
+    elseif oath and ((not Wearer() and hidden == 0) or (Wearer() and not tContains(unseen, Wearer()))) then
+        SetWearer(false) -- not on anyone here, or the one who wore it is here without it (or gone from the group)
     end
-    alert.report = ("group: %d read, %d not, Oath %s"):format(#members, #unseen, wearer and "on" or wearer == false and "on no one" or "unknown")
-    if not IsInGroup() then bare = {} end
-    alert.oathMissing, alert.bare = oath ~= nil and wearer == false, bare
+    local wearer = Wearer()
+    alert.report = ("group: %d read, %d far, %d hidden, Oath %s"):format(#members, #unseen - hidden, hidden, not oath and "not learned" or wearer and "on" or wearer == false and "on no one" or "unknown")
+    local who, what
+    if IsInGroup() then who, what = Logic.NextBare(members, track, blessings and paladins or nil) end
+    alert.oathMissing = oath ~= nil and wearer == false
+    alert:EnableMouse(alert.oathMissing)
     alert.oath:SetTexture(C_Spell.GetSpellTexture(OATH))
     alert.ring:SetShown(alert.oathMissing)
     alert.oath:SetShown(alert.oathMissing)
-    alert.bang:SetShown(#bare > 0)
+    need:SetShown(who ~= nil)
+    if who then
+        need.who, need.what = who, what -- for the tooltip
+        local c = RAID_CLASS_COLORS[who.class]
+        need.name:SetText(who.name:match("^%S+")) -- Forever names are two words
+        need.name:SetTextColor(c and c.r or 1, c and c.g or 1, c and c.b or 1)
+        for i, icon in ipairs(need.icons) do
+            local b = what[i]
+            icon:SetShown(b ~= nil)
+            if b then
+                local can = NS.Known("s" .. b.id) -- another paladin's blessing you have not learned: grey, no click
+                icon.icon:SetTexture(C_Spell.GetSpellTexture(b.id))
+                icon.icon:SetDesaturated(not can)
+                icon:SetAttribute("type", can and "macro" or nil)
+                icon:SetAttribute("macrotext", can and ("/cast [nocombat,@%s] %s"):format(who.unit, b.name) or nil)
+            end
+        end
+        alert.report = alert.report .. (", %s lacks %d"):format(who.name, #what)
+    end
     alert:SetScale(db.scale or 1) -- the button's own scale (NS.SetScale keeps it in db)
-    alert:SetShown(alert.oathMissing or #bare > 0)
+    alert:SetShown(alert.oathMissing or who ~= nil)
+    if alert:GetAlpha() == 0 then alert.report = alert.report .. ", faded out by another addon" end
 end
 
 local function QueueGroupCheck()
@@ -871,9 +950,8 @@ local function QueueGroupCheck()
 end
 alert:SetScript("OnEvent", function(_, event, _, _, spell)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
-        spell = Plain(spell)
-        if spell and spell ~= OATH then return end -- unreadable: it may have been the Oath
-        wearer = nil
+        if Plain(spell) ~= OATH then return end
+        SetWearer(nil)
     end
     QueueGroupCheck()
 end)

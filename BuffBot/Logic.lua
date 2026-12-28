@@ -50,21 +50,35 @@ function Logic.Pick(groups, status)
     return drop
 end
 
--- Group check (0.7.0, player report after a dungeon: "Oath of Light on nobody", "someone without any blessing").
--- members: { name = "Ann", guid = ..., auras = { [aura name] = true when it is ours } }, the player included.
--- oath: the Oath of Light name when the talent is taken, else nil. blessings: set of blessing names, anyone's counts.
--- Returns the guid of the member who wears our Oath, or nil, and the names of members with no blessing at all.
-function Logic.GroupCheck(members, oath, blessings)
-    local wearer, bare = nil, {}
+-- Group check. members: { name, guid, class = "MAGE", auras = { [aura name] = true when it is ours } }, the player too.
+-- Returns the guid of the member who wears our Oath of Light, or nil. oath: its name, nil without the talent.
+function Logic.Wearer(members, oath)
     for _, m in ipairs(members) do
-        local blessed = false
-        for name, mine in pairs(m.auras) do
-            if name == oath and mine then wearer = m.guid end
-            if blessings[name] then blessed = true end
-        end
-        if not blessed then bare[#bare + 1] = m.name end
+        if oath and m.auras[oath] then return m.guid end
     end
-    return wearer, bare
+end
+
+-- The one member to buff next (0.16.0, player report: a list of forty would fill the screen) and the buffs to show under
+-- the name. track: { name, group = the group version's name, skip = { classes with no use for it }, first = true: alone
+-- until it is on }. need: how many of them each member should have (blessings: as many as there are paladins); nil = all.
+-- Fewest buffs goes first, so someone only another paladin can finish does not hold up the rest.
+function Logic.NextBare(members, track, need)
+    local who, what, fewest
+    for _, m in ipairs(members) do
+        local on, useful, absent = 0, 0, {}
+        for _, b in ipairs(track) do
+            local has = m.auras[b.name] ~= nil or m.auras[b.group] ~= nil
+            if has then on = on + 1 end
+            if not (b.skip and b.skip[m.class]) then
+                useful = useful + 1
+                if not has then absent[#absent + 1] = b end
+            end
+        end
+        if absent[1] and (not need or on < math.min(need, useful)) and (not fewest or on < fewest) then
+            who, what, fewest = m, absent[1].first and { absent[1] } or absent, on
+        end
+    end
+    return who, what
 end
 
 NS.Logic = Logic

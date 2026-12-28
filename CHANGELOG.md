@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.2 - 2026-12-28
+
+- New: who in your party or raid needs a buff next. To the right of the button you see one name in class color and the icons of the missing buffs under it. Click an icon to cast it on that player, no need to change target. Buff them and the next name appears. Out of combat only.
+- Paladins: it counts Kings, Might and Wisdom, single or Greater. One paladin in the group means one blessing per player, two mean two, three or more mean three. Kings comes first; Wisdom is not asked for warriors and rogues, Might is not asked for mages, priests, warlocks and hunters.
+- Mages, priests and druids see the same for Arcane Intellect, Fortitude, Divine Spirit and Mark of the Wild.
+- Fixed: the "Oath of Light is on no one" sign stayed off after a /reload or while someone in the group was far away.
+
 ## 0.15.2 - 2026-12-27
 
 - Fixed: the red "Oath of Light is on no one" sign stayed hidden whenever any group member was out of sight, which in a ten-man dungeon is nearly always. Buff Bot now remembers who had your Oath last.
