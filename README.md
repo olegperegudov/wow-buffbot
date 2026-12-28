@@ -48,6 +48,14 @@ Tank, healing, PvP, solo. Put spells and items into groups; the button offers th
 - **Find Minerals, Find Herbs** and the like.
 - **Remove**: buffs you do not want, such as Blessing of Salvation on a tank, are cancelled with the same button.
 
+## Who in your group needs a buff
+
+In a party or raid, a "!" to the right of the button shows one player who lacks your buff: the name in class color, the missing buffs as icons under it. Click an icon to cast it on that player, without changing your target. Then the next name appears.
+
+- **Paladins**: Kings, Might and Wisdom, single or Greater. Two paladins in the group means two blessings on everyone, three or more means three. Kings comes first, and nobody is offered a blessing their class has no use for.
+- **Mages, priests, druids**: Arcane Intellect, Fortitude, Divine Spirit, Mark of the Wild.
+- **Oath of Light**: a separate sign lights up when nobody in the group has it.
+
 ## A key, if you prefer
 
 Esc > Options > Keybindings > AddOns > **Cast next buff**. One press casts one buff. With nothing missing it does nothing.
@@ -59,7 +67,7 @@ Click the preset name above the button to switch presets, right-click it to open
 ## Good to know
 
 - One click casts one buff. The game does not let addons cast on their own.
-- It buffs only you, not your party.
+- The party sign shows one player at a time and works out of combat only. Players too far away to read are skipped.
 - Paladins: it recognizes Greater Blessings but offers only the single ones. Seals are not covered.
 - Shaman weapon enchants are not covered.
 - Oils and sharpening stones go on the main hand only. Rogue poisons work on both hands.
