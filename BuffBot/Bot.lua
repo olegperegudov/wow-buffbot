@@ -504,6 +504,15 @@ holder:SetMovable(true)
 holder:SetClampedToScreen(true)
 holder:Hide()
 
+-- Faded out by another addon (DeckTweaks: with the bars, and on a cleared screen), the button and the group sign are
+-- hidden for real: an unseen button still caught clicks and showed tooltips (player report 29.12.2026).
+-- "wanted" is our own wish; what is on screen also needs an alpha. The watch stops with the gate in combat.
+local function Place(frame)
+    local show = frame.wanted == true and frame:GetAlpha() > 0
+    if show ~= frame:IsShown() then frame:SetShown(show) end
+end
+local watch = CreateFrame("Frame", "BuffBotWatch", gate)
+
 -- dark pill with a gold ring and gold text (ConsolePort look, Style.lua); its width is set in Refresh
 local picker = S.Pill(holder, " ", "plate", 46, 18, 11, "BuffBotPicker")
 picker:SetPoint("TOP")
@@ -626,7 +635,8 @@ function NS.Refresh()
     -- it lacks nothing (player report 08.12.2026: "profiles do not change on screen": the pick hid everything, the list too,
     -- so the switch looked lost and there was no way back); only the cast button goes.
     if db then local okR, lines = pcall(NS.Report) db.why = okR and lines or { tostring(lines) } end
-    holder:SetShown(current ~= nil or picked)
+    holder.wanted = current ~= nil or picked
+    Place(holder)
     button:SetShown(current ~= nil)
     if current or picked then
         -- as wide as the longest preset name, never narrower than the button; the list matches it
@@ -798,12 +808,10 @@ need.name = need:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 need.name:SetPoint("TOPLEFT", 18, 0)
 need.name:SetShadowOffset(1, -1)
 need.icons = {}
--- another addon may fade the sign out (DeckTweaks' clean screen): unseen, it must not catch a click and cast
-need:SetScript("OnUpdate", function(self)
-    local seen = alert:GetAlpha() > 0
-    if seen == self.clickable or InCombatLockdown() then return end
-    self.clickable = seen
-    for _, b in ipairs(self.icons) do b:EnableMouse(seen) end
+watch:SetScript("OnUpdate", function()
+    if InCombatLockdown() then return end
+    Place(holder)
+    Place(alert)
 end)
 for i = 1, 3 do
     -- a click casts that buff on them (0.17.0, player report). Secure children make the whole sign protected: it is
@@ -891,9 +899,10 @@ function NS.GroupCheck()
     -- the "!" stays a group thing, your own buff is the button's job
     if InCombatLockdown() then return end
     local mine = TRACK[NS.Class]
-    if not mine then alert:Hide() return end
+    alert.wanted = false
+    if not mine then return Place(alert) end
     local ok, members, unseen, paladins, hidden = pcall(Members)
-    if not ok or #members == 0 then alert.report = "group: nothing readable" alert:Hide() return end
+    if not ok or #members == 0 then alert.report = "group: nothing readable" return Place(alert) end
     local track, blessings = {}, NS.Class == "PALADIN"
     for _, b in ipairs(mine) do
         -- a buff you have not learned is asked for only when another paladin may have it
@@ -938,7 +947,8 @@ function NS.GroupCheck()
         alert.report = alert.report .. (", %s lacks %d"):format(who.name, #what)
     end
     alert:SetScale(db.scale or 1) -- the button's own scale (NS.SetScale keeps it in db)
-    alert:SetShown(alert.oathMissing or who ~= nil)
+    alert.wanted = alert.oathMissing or who ~= nil
+    Place(alert)
     if alert:GetAlpha() == 0 then alert.report = alert.report .. ", faded out by another addon" end
 end
 

@@ -2,7 +2,7 @@
 ## Title: Buff Bot
 ## Notes: One button that shows the buff you are missing and casts it on click. Presets per spec.
 ## Author: Oleg
-## Version: 0.17.2
+## Version: 0.17.3
 ## SavedVariables: BuffBotDB
 ## X-Website: https://github.com/olegperegudov/wow-buffbot
 ## X-Curse-Project-ID: 1895092

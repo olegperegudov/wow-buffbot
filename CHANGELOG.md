@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.3 - 2026-12-29
+
+- When another addon fades the button or the group sign out, Buff Bot now really hides it: the empty spot no longer catches clicks or shows tooltips
+
 ## 0.17.2 - 2026-12-28
 
 - New: who in your party or raid needs a buff next. To the right of the button you see one name in class color and the icons of the missing buffs under it. Click an icon to cast it on that player, no need to change target. Buff them and the next name appears. Out of combat only.
